@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Building Your First Containerized AI Environment</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 20px 0;
+            border-left: 4px solid #0066cc;
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .note {
+            background-color: #f8f9fa;
+            border-left: 4px solid #ffc107;
+            padding: 10px 15px;
+            margin: 20px 0;
+        }
+        h2 {
+            margin-top: 2em;
+            border-bottom: 1px solid #eaecef;
+            padding-bottom: 0.3em;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Building Your First Containerized AI Environment</h1>
+    </header>
+    
+    <main id="main-content" role="main">
+        <section aria-labelledby="introduction">
+            <h2 id="introduction">Introduction</h2>
+            <p>Creating a Dockerfile for AI is about ensuring reproducibility and consistent environments across different machines. This guide focuses on containerizing an AI service using Ollama, including how to build a Docker image, run it as a container, and ensure your models persist using volumes.</p>
+        </section>
+
+        <section aria-labelledby="objectives">
+            <h2 id="objectives">Learning Objectives</h2>
+            <ul>
+                <li>Create a Dockerfile for an AI model service</li>
+                <li>Build and run a Docker container for Ollama</li>
+                <li>Implement persistent storage for AI models</li>
+                <li>Understand container lifecycle management for AI workloads</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="prerequisites">
+            <h2 id="prerequisites">Prerequisites</h2>
+            <p>Before starting, ensure Docker is installed and running on your system:</p>
+            <ul>
+                <li>On Mac or Windows: Download and install Docker Desktop from <a href="https://www.docker.com/products/docker-desktop">docker.com</a></li>
+                <li>On Linux: Install Docker Engine using your distribution's package manager</li>
+            </ul>
+            
+            <p>Verify your installation by running these commands in a terminal:</p>
+            <pre><code lang="bash">docker --version
+docker compose version</code></pre>
+            
+            <p>You should see version numbers displayed. If not, complete the Docker installation before continuing.</p>
+            
+            <div class="note">
+                <p><strong>Note:</strong> You don't need a Docker Hub account for this exercise. Docker Desktop works without signing in. If you see a login screen, you can skip it as we'll only use local images and containers.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="dockerfile">
+            <h2 id="dockerfile">Step 1: Writing the Dockerfile</h2>
+            
+            <p>A Dockerfile serves as a recipe that specifies all the steps Docker should follow to create your environment. It defines the base image, required packages, configuration steps, and startup commands.</p>
+            
+            <p>Create a new file named <code>Dockerfile</code> (with no file extension) and add the following content:</p>
+            
+            <pre><code lang="dockerfile"># Base Linux image
+FROM ubuntu:22.04
+
+# Update package index and install prerequisites used by the installer
+RUN apt-get update && apt-get install -y curl gnupg git
+
+# Install Ollama 
+# 1. Download the installer script (-f: fail on errors, -sS: silent but show errors, -L: follow redirects)
+# 2. Run it
+# 3. Clean up to keep the image small
+RUN curl -fsSL https://ollama.com/install.sh -o install.sh && \
+    sh install.sh && \
+    rm install.sh
+
+# Expose Ollama's default HTTP port
+EXPOSE 11434
+
+# Start the Ollama server on container launch
+CMD ["ollama", "serve"]</code></pre>
+            
+            <h3>Understanding the Dockerfile</h3>
+            <ul>
+                <li><strong>FROM ubuntu:22.04</strong> - Starts with Ubuntu 22.04 as the base operating system</li>
+                <li><strong>RUN apt-get update...</strong> - Updates package repositories and installs required dependencies</li>
+                <li><strong>RUN curl...</strong> - Downloads the Ollama installer script, runs it, and removes it afterward</li>
+                <li><strong>EXPOSE 11434</strong> - Exposes Ollama's default HTTP port</li>
+                <li><strong>CMD ["ollama", "serve"]</strong> - Specifies the command to run when the container starts</li>
+            </ul>
+            
+            <p>This approach downloads the installer first, then runs it separately, rather than piping it directly to shell. This provides better error handling—if the download fails, the build stops before executing a potentially corrupted script. It also keeps the image smaller by cleaning up temporary files.</p>
+        </section>
+
+        <section aria-labelledby="building-running">
+            <h2 id="building-running">Step 2: Building and Running with Persistent Volumes</h2>
+            
+            <h3>Building the Docker Image</h3>
+            <p>From the directory containing your Dockerfile, run the following command to build your Docker image:</p>
+            
+            <pre><code lang="bash">docker build -t ollama:latest .</code></pre>
+            
+            <p>This builds an image tagged as <code>ollama:latest</code> using the Dockerfile in your current directory.</p>
+            
+            <h3>Understanding Persistence in Containers</h3>
+            <p>By default, any data stored inside a container (including downloaded models) is lost when the container is removed. This happens because containers use an ephemeral writable layer that is destroyed upon container removal.</p>
+            
+            <p>To maintain your models across container restarts or rebuilds, you need to use a Docker volume—storage that exists outside the container's lifecycle.</p>
+            
+            <h3>Running with a Persistent Volume</h3>
+            <p>Use the following command to run your container with a persistent volume:</p>
+            
+            <pre><code lang="bash">docker run -d \
+  --name ollama \
+  -p 11434:11434 \
+  -v ollama_models:/root/.ollama \
+  ollama:latest</code></pre>
+            
+            <h4>Command Explanation:</h4>
+            <ul>
+                <li><strong>-d</strong> - Runs the container in detached mode (in the background)</li>
+                <li><strong>--name ollama</strong> - Assigns a name for easy reference in future commands</li>
+                <li><strong>-p 11434:11434</strong> - Maps the container's port 11434 to the same port on your host machine</li>
+                <li><strong>-v ollama_models:/root/.ollama</strong> - Creates a named volume that persists Ollama's model data</li>
+                <li><strong>ollama:latest</strong> - Specifies the image to use</li>
+            </ul>
+            
+            <p>The volume mapping is critical—it stores Ollama's models in a persistent location outside the container. This ensures that when you restart or rebuild your container, your downloaded models remain available without requiring re-download.</p>
+        </section>
+        
+        <section aria-labelledby="verify">
+            <h2 id="verify">Verifying Your Setup</h2>
+            <p>To verify your containerized Ollama service is running correctly:</p>
+            
+            <h3>1. Check Container Status</h3>
+            <pre><code lang="bash">docker ps</code></pre>
+            <p>You should see your <code>ollama</code> container listed as running.</p>
+            
+            <h3>2. View Container Logs</h3>
+            <pre><code lang="bash">docker logs ollama</code></pre>
+            <p>This shows the Ollama server startup logs, confirming it's operational.</p>
+            
+            <h3>3. Test the API Endpoint</h3>
+            <pre><code lang="bash">curl http://localhost:11434/api/tags</code></pre>
+            <p>This should return a JSON response listing available models (may be empty if you haven't pulled any models yet).</p>
+        </section>
+        
+        <section aria-labelledby="common-commands">
+            <h2 id="common-commands">Common Docker Commands for Container Management</h2>
+            
+            <h3>Stopping the Container</h3>
+            <pre><code lang="bash">docker stop ollama</code></pre>
+            
+            <h3>Starting an Existing Container</h3>
+            <pre><code lang="bash">docker start ollama</code></pre>
+            
+            <h3>Removing the Container</h3>
+            <pre><code lang="bash">docker rm -f ollama</code></pre>
+            <p>Note: This removes the container but not the volume, so your models remain intact.</p>
+            
+            <h3>Inspecting the Volume</h3>
+            <pre><code lang="bash">docker volume inspect ollama_models</code></pre>
+        </section>
+
+        <section aria-labelledby="summary">
+            <h2 id="summary">Summary</h2>
+            <p>You've successfully created a containerized environment for Ollama that:</p>
+            <ul>
+                <li>Runs consistently across different systems</li>
+                <li>Persists model data using Docker volumes</li>
+                <li>Isolates the AI environment from your host system</li>
+                <li>Provides a reproducible setup for AI development</li>
+            </ul>
+            <p>This foundation gives you a reliable starting point for more complex AI environments, allowing you to focus on model development rather than environment configuration.</p>
+        </section>
+    </main>
+    
+    <footer role="contentinfo">
+        <p>This guide helps you create a containerized AI environment using Docker and Ollama, focusing on reproducibility and data persistence.</p>
+    </footer>
+</body>
+</html>

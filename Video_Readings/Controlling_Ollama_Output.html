@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controlling Ollama Output: Parameters, Sampling, and Logging</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .parameter-description {
+            margin-bottom: 1.5em;
+        }
+        .quiz-question {
+            margin-bottom: 2em;
+            border-left: 4px solid #0066cc;
+            padding-left: 15px;
+        }
+        .correct-answer {
+            font-weight: bold;
+            color: #006600;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Controlling Ollama Output: Parameters, Sampling, and Logging</h1>
+    </header>
+    
+    <main id="main-content" role="main">
+        <section aria-labelledby="objectives">
+            <h2 id="objectives">Learning Objectives</h2>
+            <ul>
+                <li>Learn how to tune model output using temperature and token limits</li>
+                <li>Understand advanced parameters like top-k, top-p, and context window size</li>
+                <li>Capture model outputs to files for comparison and sharing</li>
+                <li>Recognize how different parameters affect model creativity and predictability</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="basic-parameters">
+            <h2 id="basic-parameters">Basic Output Control Parameters</h2>
+            
+            <div class="parameter-description">
+                <h3>Temperature</h3>
+                <p>Controls randomness in output generation. Lower values produce more consistent, predictable responses, while higher values increase creativity and variation.</p>
+                <ul>
+                    <li>Low temperature (0.1-0.3): More predictable, focused responses</li>
+                    <li>High temperature (0.7-1.0): More creative, varied responses</li>
+                </ul>
+                
+                <h4>Example: Setting Temperature</h4>
+                <pre><code lang="bash">ollama run llama2
+>>> /set temperature 0.2
+>>> Write a title for an article about renewable energy.</code></pre>
+                <p>Output with low temperature (0.2):</p>
+                <pre><code>Renewable Energy and Its Growing Impact</code></pre>
+                
+                <pre><code lang="bash">>> /set temperature 0.9
+>>> Write a title for an article about renewable energy.</code></pre>
+                <p>Output with high temperature (0.9):</p>
+                <pre><code>The Green Revolution: Powering Tomorrow with Renewables</code></pre>
+            </div>
+
+            <div class="parameter-description">
+                <h3>Maximum Tokens (num_predict)</h3>
+                <p>Controls the maximum length of the model's response. Lower values result in shorter answers, while higher values allow for more detailed explanations.</p>
+                
+                <h4>Example: Setting Maximum Tokens</h4>
+                <pre><code lang="bash">ollama run mistral
+>>> /set parameter num_predict 40
+>>> Explain how solar panels generate electricity</code></pre>
+                <p>With the 40-token limit, the model will provide a noticeably shorter explanation. For longer explanations, you would need to increase this value.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="advanced-parameters">
+            <h2 id="advanced-parameters">Advanced Sampling Parameters</h2>
+            
+            <div class="parameter-description">
+                <h3>Top-k</h3>
+                <p>Limits the model's word choices to the top k most likely next words. Lower values make outputs more focused and predictable, while higher values allow for more diversity.</p>
+                
+                <h4>Example: Setting Top-k</h4>
+                <pre><code lang="bash">ollama run mistral
+>>> /set parameter top_k 20
+>>> Suggest variable names for a function that calculates user retention.</code></pre>
+                <p>With a low top-k value, the model will provide more focused, conventional variable names.</p>
+            </div>
+
+            <div class="parameter-description">
+                <h3>Top-p (Nucleus Sampling)</h3>
+                <p>Selects from the smallest set of words whose combined probability exceeds p. Lower values make results more predictable and safe, while higher values allow more creativity while still avoiding unlikely options.</p>
+                
+                <h4>Example: Setting Top-p</h4>
+                <pre><code lang="bash">ollama run mistral
+>>> /set parameter top_p 0.8
+>>> Suggest variable names for a function that calculates user retention.</code></pre>
+                <p>With top-p set to 0.8, the model will provide more varied and creative variable names compared to lower top-p values.</p>
+            </div>
+
+            <div class="parameter-description">
+                <h3>Context Window Size (num_ctx)</h3>
+                <p>Sets how many tokens of context the model can "remember." Increasing this helps when prompts are long or conversations have many turns.</p>
+                
+                <h4>Example: Setting Context Window Size</h4>
+                <pre><code lang="bash">ollama run llama2
+>>> /set parameter num_ctx 4096
+>>> Summarize this long technical document...</code></pre>
+                <p>With a larger context window, the model can process and reference more information from longer documents or conversation history.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="logging-outputs">
+            <h2 id="logging-outputs">Logging Outputs to Files</h2>
+            <p>You can capture model responses to a file using output redirection, which is useful for:</p>
+            <ul>
+                <li>Debugging model behavior</li>
+                <li>Comparing responses across different parameter settings</li>
+                <li>Sharing results with team members</li>
+                <li>Creating documentation of model outputs</li>
+            </ul>
+            
+            <h3>Example: Redirecting Output to a File</h3>
+            <pre><code lang="bash">ollama run llama2
+>>> /set temperature 0.5
+>>> Summarize this > output.txt</code></pre>
+            <p>This command redirects the model's response to a file named "output.txt" in your current directory instead of displaying it in the terminal.</p>
+        </section>
+        
+        <section aria-labelledby="workflow-summary">
+            <h2 id="workflow-summary">Essential Parameter Control Workflow</h2>
+            <ol>
+                <li>Start a model in interactive mode using <code>ollama run [model-name]</code></li>
+                <li>Adjust parameters with the <code>/set</code> command to fit your specific task</li>
+                <li>Test how each parameter change affects output quality and characteristics</li>
+                <li>Log outputs to files when needed for comparison and review</li>
+            </ol>
+            <p>Experiment with different parameter combinations to develop an intuition for effectively shaping model outputs for your specific applications.</p>
+        </section>
+        
+       
+    </main>
+    
+    <footer role="contentinfo">
+        <p>This guide helps you understand how to control Ollama output parameters to achieve optimal results for different use cases.</p>
+    </footer>
+</body>
+</html>

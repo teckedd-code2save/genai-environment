@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Performance in Jupyter Notebooks</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .note {
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 10px 15px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Monitoring Performance in Jupyter Notebooks</h1>
+    </header>
+    
+    <main id="main-content" role="main">
+        <section aria-labelledby="introduction">
+            <h2 id="introduction">Introduction</h2>
+            <p>Performance issues in Jupyter notebooks can be subtle but significant. This guide covers how to measure execution time, monitor GPU usage, and identify bottlenecks in your machine learning workflows.</p>
+        </section>
+
+        <section aria-labelledby="objectives">
+            <h2 id="objectives">Learning Objectives</h2>
+            <ul>
+                <li>Measure code execution time using Jupyter magic commands</li>
+                <li>Monitor GPU utilization for model inference and training</li>
+                <li>Identify when models are running on CPU instead of GPU</li>
+                <li>Optimize performance through batching</li>
+                <li>Recognize common bottlenecks in ML workflows</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="measuring-execution">
+            <h2 id="measuring-execution">Measuring Execution Time</h2>
+            
+            <h3>Single Run Timing with %time</h3>
+            <p>The <code>%time</code> magic command measures execution time for a single run of code:</p>
+            <pre><code lang="python">from transformers import pipeline
+clf = pipeline("sentiment-analysis")
+
+%time result = clf("Customers love fast recommendations.")
+print(result)</code></pre>
+            
+            <p>This outputs both the model's prediction and timing information, showing you how long the inference took for a single pass.</p>
+            
+            <h3>Multiple Run Timing with %timeit</h3>
+            <p>For more reliable performance metrics, <code>%timeit</code> runs code multiple times and reports an average:</p>
+            <pre><code lang="python">%timeit clf("Customers love fast recommendations.")</code></pre>
+            
+            <p>This provides a statistically stable measurement that's ideal for comparing different implementations, devices, or configurations.</p>
+            
+            <div class="note">
+                <p><strong>When to use which:</strong> Use <code>%time</code> for a quick check or when the operation is expensive. Use <code>%timeit</code> when comparing approaches or needing statistical confidence.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="gpu-monitoring">
+            <h2 id="gpu-monitoring">Monitoring GPU Usage</h2>
+            
+            <p>To verify that your model is actually using the GPU, you can check GPU utilization with <code>nvidia-smi</code>:</p>
+            <pre><code lang="bash">!nvidia-smi</code></pre>
+            
+            <p>This command displays:</p>
+            <ul>
+                <li>GPU model and driver information</li>
+                <li>Memory usage</li>
+                <li>GPU utilization percentage</li>
+                <li>Processes currently using the GPU</li>
+            </ul>
+            
+            <p>If GPU utilization is zero while your model is running, it likely means your model is executing on CPU instead of GPU. This can significantly impact performance, especially for larger models.</p>
+            
+            <h3>Moving Models to GPU</h3>
+            <p>To explicitly run models on GPU:</p>
+            <pre><code lang="python"># For Hugging Face Transformers pipelines
+clf = pipeline("sentiment-analysis", device=0)  # Use GPU 0
+
+# For PyTorch models
+model = model.to('cuda')
+inputs = inputs.to('cuda')</code></pre>
+        </section>
+
+        <section aria-labelledby="batching">
+            <h2 id="batching">Optimizing with Batching</h2>
+            
+            <p>Processing inputs one at a time often leads to poor GPU utilization. Batching multiple inputs together can dramatically improve throughput:</p>
+            <pre><code lang="python"># Create a batch of inputs
+texts = ["Legitimate purchase."]*128
+
+# Time batch processing
+%timeit clf(texts)</code></pre>
+            
+            <p>Batching is particularly effective for high-volume inference scenarios where you need to process many inputs quickly, such as real-time transaction analysis or recommendation systems.</p>
+            
+            <div class="note">
+                <p>The optimal batch size depends on your GPU memory, model size, and input dimensions. Start with power-of-2 values (32, 64, 128) and adjust based on performance and memory constraints.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="bottlenecks">
+            <h2 id="bottlenecks">Identifying Bottlenecks</h2>
+            
+            <p>Performance bottlenecks can occur in different parts of your pipeline:</p>
+            
+            <h3>GPU Underutilization Signs</h3>
+            <ul>
+                <li>Low GPU utilization percentage in <code>nvidia-smi</code></li>
+                <li>Model running on CPU instead of GPU</li>
+                <li>Small batch sizes not fully utilizing parallel processing</li>
+            </ul>
+            
+            <h3>CPU Bottlenecks</h3>
+            <ul>
+                <li>High CPU usage with low GPU utilization</li>
+                <li>Slow data loading or preprocessing</li>
+                <li>Inefficient tokenization</li>
+            </ul>
+            
+            <p>To monitor CPU usage, you can use:</p>
+            <ul>
+                <li>The <code>top</code> command in a terminal</li>
+                <li>Jupyter's built-in Resource Monitor</li>
+            </ul>
+            
+            <h3>Common Solutions</h3>
+            <ul>
+                <li>Pre-tokenize inputs to reduce CPU overhead</li>
+                <li>Use multiple data loader workers for parallel processing</li>
+                <li>Optimize data preprocessing steps</li>
+                <li>Move data to GPU before processing</li>
+                <li>Increase batch size when possible</li>
+            </ul>
+        </section>
+        
+        <section aria-labelledby="best-practices">
+            <h2 id="best-practices">Performance Monitoring Best Practices</h2>
+            <ul>
+                <li>Use <code>%time</code> and <code>%timeit</code> to measure execution speed</li>
+                <li>Check GPU utilization with <code>nvidia-smi</code> regularly during development</li>
+                <li>Monitor CPU usage when GPU utilization is low</li>
+                <li>Test different batch sizes to optimize throughput</li>
+                <li>Explicitly move models and data to GPU when needed</li>
+                <li>Connect performance metrics to your application goals (e.g., response time for recommendations)</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="summary">
+            <h2 id="summary">Summary</h2>
+            <p>Effective performance monitoring in Jupyter notebooks involves:</p>
+            <ol>
+                <li>Measuring execution time with magic commands</li>
+                <li>Verifying GPU utilization</li>
+                <li>Identifying bottlenecks in your workflow</li>
+                <li>Optimizing through batching and proper resource allocation</li>
+            </ol>
+            <p>These practices help ensure your machine learning workflows run efficiently, saving development time and computational resources.</p>
+        </section>
+    </main>
+    
+    <footer role="contentinfo">
+        <p>This guide helps you monitor and optimize performance for machine learning workflows in Jupyter notebooks.</p>
+    </footer>
+</body>
+</html>

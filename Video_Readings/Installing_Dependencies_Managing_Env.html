@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Performance in Jupyter Notebooks</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            color: #1a1a1a;
+        }
+        .skip-link {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            background: #000;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            left: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 1rem;
+            overflow-x: auto;
+        }
+        code {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.95rem;
+        }
+        .inline-code {
+            background-color: #f5f5f5;
+            padding: 0.125rem 0.25rem;
+            border-radius: 3px;
+        }
+        ul, ol {
+            padding-left: 1.5rem;
+        }
+        li {
+            margin-bottom: 0.5rem;
+        }
+        section {
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Monitoring Performance in Jupyter Notebooks</h1>
+    </header>
+    
+    <nav aria-label="Page sections">
+        <h2>On This Page</h2>
+        <ul>
+            <li><a href="#objectives">Learning Objectives</a></li>
+            <li><a href="#timing">Timing Code Execution</a></li>
+            <li><a href="#hardware">Hardware Monitoring</a></li>
+            <li><a href="#bottlenecks">Spotting Bottlenecks</a></li>
+            <li><a href="#summary">Summary</a></li>
+        </ul>
+    </nav>
+    
+    <main id="main-content" role="main">
+        
+        <section id="objectives" aria-labelledby="objectives-heading">
+            <h2 id="objectives-heading">Learning Objectives</h2>
+            <ul>
+                <li>Measure code execution time using Jupyter magic commands</li>
+                <li>Monitor GPU and CPU usage during model operations</li>
+                <li>Identify performance bottlenecks in inference and training workflows</li>
+            </ul>
+        </section>
+        
+        <section id="timing" aria-labelledby="timing-heading">
+            <h2 id="timing-heading">Timing Code Execution</h2>
+            
+            <h3>Single Execution Timing with %time</h3>
+            <p>Add <code class="inline-code">%time</code> at the beginning of a cell to measure execution time once.</p>
+            
+            <h4>Example: Timing a List Comprehension</h4>
+            <pre><code lang="python">%time sum([i*i for i in range(1_000_000)])</code></pre>
+            <p>Output displays both the result and execution time.</p>
+            
+            <h3>Averaged Timing with %timeit</h3>
+            <p>Use <code class="inline-code">%timeit</code> to run code multiple times and return an average. This is useful for comparing approaches such as different tokenizers or data loading strategies.</p>
+            
+            <h3>Timing Model Inference</h3>
+            <p>Apply timing to Hugging Face pipeline calls to measure model performance.</p>
+            
+            <h4>Example: Timing Sentiment Analysis Inference</h4>
+            <pre><code lang="python">from transformers import pipeline
+
+classifier = pipeline("sentiment-analysis")
+%time result = classifier("Monitoring performance helps avoid wasted time.")
+print(result)</code></pre>
+            <p>Compare timing results between CPU and GPU runs to observe performance differences.</p>
+        </section>
+        
+        <section id="hardware" aria-labelledby="hardware-heading">
+            <h2 id="hardware-heading">Hardware Monitoring</h2>
+            
+            <h3>GPU Monitoring with nvidia-smi</h3>
+            <p>Run the following command in a Jupyter cell to display GPU information:</p>
+            
+            <h4>Command: Check GPU Status</h4>
+            <pre><code lang="bash">!nvidia-smi</code></pre>
+            
+            <p>This command displays:</p>
+            <ul>
+                <li>GPU type</li>
+                <li>Memory usage</li>
+                <li>Active processes</li>
+            </ul>
+            <p>Memory usage increases when models load. If no GPU activity appears during inference, the model is running on CPU.</p>
+            
+            <h3>CPU Monitoring with top</h3>
+            <p>Open a terminal tab in Jupyter and run:</p>
+            
+            <pre><code lang="bash">top</code></pre>
+            <p>This shows a live view of processes and helps determine if workloads are CPU-bound or I/O-bound.</p>
+            
+            <h3>Jupyter Resource Monitor</h3>
+            <p>The Resource Monitor panel in Jupyter displays:</p>
+            <ul>
+                <li>Active kernels</li>
+                <li>Memory usage per kernel</li>
+            </ul>
+            <p>Shut down idle kernels to free resources when the system is slow.</p>
+        </section>
+        
+        <section id="bottlenecks" aria-labelledby="bottlenecks-heading">
+            <h2 id="bottlenecks-heading">Spotting Bottlenecks</h2>
+            
+            <h3>Scenario 1: Model Running on CPU Instead of GPU</h3>
+            <p><strong>Symptom:</strong> <code class="inline-code">nvidia-smi</code> shows no GPU usage during inference.</p>
+            <p><strong>Cause:</strong> Model is running on CPU by default.</p>
+            <p><strong>Solution:</strong> Explicitly move the model and data to the GPU.</p>
+            
+            <h3>Scenario 2: GPU Underutilized</h3>
+            <p><strong>Symptom:</strong> Low GPU utilization but high CPU usage.</p>
+            <p><strong>Cause:</strong> Model is waiting for data.</p>
+            <p><strong>Solution:</strong> Optimize the data pipeline or use a DataLoader with multiple workers.</p>
+        </section>
+        
+        <section id="summary" aria-labelledby="summary-heading">
+            <h2 id="summary-heading">Summary</h2>
+            
+            <h3>Timing Tools</h3>
+            <ul>
+                <li><code class="inline-code">%time</code> — single execution timing</li>
+                <li><code class="inline-code">%timeit</code> — averaged timing over multiple runs</li>
+            </ul>
+            
+            <h3>Monitoring Tools</h3>
+            <ul>
+                <li><code class="inline-code">nvidia-smi</code> — GPU status and memory</li>
+                <li><code class="inline-code">top</code> — CPU process monitoring</li>
+                <li>Resource Monitor — Jupyter kernel management</li>
+            </ul>
+            
+            <h3>Common Issues to Check</h3>
+            <ul>
+                <li>Unintended CPU execution when GPU is available</li>
+                <li>Memory overflows from idle kernels</li>
+                <li>Data pipeline delays causing GPU underutilization</li>
+            </ul>
+        </section>
+        
+    </main>
+    
+
+    
+</body>
+</html>

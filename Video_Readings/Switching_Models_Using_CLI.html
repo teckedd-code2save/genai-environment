@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Switching Models and Using the Ollama CLI</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .learning-objectives li, .steps li {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Switching Models and Using the Ollama CLI</h1>
+    </header>
+    
+    <main id="main-content" role="main">
+        <section aria-labelledby="objectives">
+            <h2 id="objectives">Learning Objectives</h2>
+            <ul class="learning-objectives">
+                <li>Download and run language models using Ollama's command line interface</li>
+                <li>Interact with models through interactive terminal sessions</li>
+                <li>Switch between different language models for comparison</li>
+                <li>Distinguish between system shell and model interactive mode</li>
+                <li>Use key commands to navigate the CLI workflow efficiently</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="pulling-running">
+            <h2 id="pulling-running">Pulling and Running a Model</h2>
+            
+            <ol class="steps">
+                <li>
+                    <h3>Pull the LLaMA 2 model</h3>
+                    <p>Download the model to your local environment:</p>
+                    <pre><code lang="bash">ollama pull llama2</code></pre>
+                    <p>Wait for the download to complete before proceeding.</p>
+                </li>
+                
+                <li>
+                    <h3>Run the model in interactive mode</h3>
+                    <p>Start the model:</p>
+                    <pre><code lang="bash">ollama run llama2</code></pre>
+                    <p>This initializes the model and presents you with the interactive prompt (>>>).</p>
+                </li>
+                
+                <li>
+                    <h3>Test with a prompt</h3>
+                    <p>Enter a summarization prompt:</p>
+                    <pre><code lang="text">>> Summarize this text in one sentence:  
+Artificial intelligence is transforming industries by automating tasks, supporting decision-making, and enabling new products and services.</code></pre>
+                    <p>Example response:</p>
+                    <pre><code lang="text">AI is reshaping industries by automating work and driving innovation in products and decisions.</code></pre>
+                </li>
+            </ol>
+        </section>
+
+        <section aria-labelledby="switching-models">
+            <h2 id="switching-models">Switching Between Models</h2>
+            
+            <ol class="steps">
+                <li>
+                    <h3>Exit the current session</h3>
+                    <p>Type the exit command:</p>
+                    <pre><code lang="text">/bye</code></pre>
+                    <p>This returns you to the system shell prompt.</p>
+                </li>
+                
+                <li>
+                    <h3>Download and run another model</h3>
+                    <p>Pull and start the Mistral model:</p>
+                    <pre><code lang="bash">ollama pull mistral
+ollama run mistral</code></pre>
+                </li>
+                
+                <li>
+                    <h3>Compare model responses</h3>
+                    <p>Use the same prompt to compare output:</p>
+                    <pre><code lang="text">>> Summarize this text in one sentence:  
+Artificial intelligence is transforming industries by automating tasks, supporting decision-making, and enabling new products and services.</code></pre>
+                    <p>Example Mistral response:</p>
+                    <pre><code lang="text">AI is changing industries through automation, smarter decisions, and new services.</code></pre>
+                </li>
+            </ol>
+        </section>
+
+        <section aria-labelledby="terminal-environments">
+            <h2 id="terminal-environments">Understanding Terminal Environments</h2>
+            
+            <h3>System Shell vs. Interactive Mode</h3>
+            <dl>
+                <dt>System Shell</dt>
+                <dd>
+                    <p>The regular command prompt where you run system commands and Ollama management commands.</p>
+                    <ul>
+                        <li>Appears as your username, file path, or system prompt</li>
+                        <li>Commands available: <code>ollama pull</code>, <code>ollama list</code>, <code>ollama run</code></li>
+                    </ul>
+                </dd>
+                
+                <dt>Ollama's Interactive Mode</dt>
+                <dd>
+                    <p>The model conversation environment with direct model interaction.</p>
+                    <ul>
+                        <li>Identified by three angle brackets (<code>>>></code>)</li>
+                        <li>Here you enter prompts directly to the active model</li>
+                    </ul>
+                </dd>
+            </dl>
+            
+            <h3>Key Commands</h3>
+            <ul>
+                <li><strong>Exit interactive mode:</strong> Type <code>/bye</code> or press <kbd>Control+D</kbd></li>
+                <li><strong>Switch models:</strong> First exit with <code>/bye</code>, then run <code>ollama run [model-name]</code></li>
+                <li><strong>Pull new models:</strong> Must be done from the system shell, not interactive mode</li>
+            </ul>
+        </section>
+        
+        <section aria-labelledby="navigation-tips">
+            <h2 id="navigation-tips">Navigation Tips</h2>
+            <ul>
+                <li>If you see <code>>>></code>, you're in interactive mode talking to the model</li>
+                <li>If you see your username or file path, you're in the system shell</li>
+                <li>Always check which environment you're in before running commands</li>
+                <li>To switch models completely, exit the current model first</li>
+            </ul>
+        </section>
+        
+        <section aria-labelledby="workflow-summary">
+            <h2 id="workflow-summary">Workflow Summary</h2>
+            <ol>
+                <li>From system shell: <code>ollama pull [model-name]</code> to download a model</li>
+                <li>From system shell: <code>ollama run [model-name]</code> to start interactive session</li>
+                <li>In interactive mode: Enter prompts directly to the model</li>
+                <li>To exit: Type <code>/bye</code> or press <kbd>Control+D</kbd></li>
+                <li>To switch models: Exit first, then run the new model</li>
+            </ol>
+            <p>This workflow enables efficient model comparison and prevents command errors by maintaining clear context awareness between system shell and interactive mode.</p>
+        </section>
+    </main>
+    
+    <footer role="contentinfo">
+        <p>This guide helps you master the Ollama CLI workflow for working with large language models through the terminal.</p>
+    </footer>
+</body>
+</html>

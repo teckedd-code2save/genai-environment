@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scaling and Managing Containerized AI Systems</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 20px 0;
+            border-left: 4px solid #0066cc;
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .note {
+            background-color: #f8f9fa;
+            border-left: 4px solid #ffc107;
+            padding: 10px 15px;
+            margin: 20px 0;
+        }
+        h2 {
+            margin-top: 2em;
+            border-bottom: 1px solid #eaecef;
+            padding-bottom: 0.3em;
+        }
+        .correct-answer {
+            color: #2e7d32;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Scaling and Managing Containerized AI Systems</h1>
+    </header>
+    
+    <main id="main-content" role="main">
+        <section aria-labelledby="introduction">
+            <h2 id="introduction">Introduction</h2>
+            <p>A single model container is often insufficient for production environments. This guide explores how to scale containerized AI systems by running multiple instances, organizing them with Docker Compose, and efficiently managing GPU resources.</p>
+        </section>
+
+        <section aria-labelledby="objectives">
+            <h2 id="objectives">Learning Objectives</h2>
+            <ul>
+                <li>Run multiple model containers in isolation</li>
+                <li>Organize multi-container applications with Docker Compose</li>
+                <li>Control GPU access for AI workloads</li>
+                <li>Manage resource allocation across services</li>
+                <li>Implement persistence for model data</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="multiple-containers">
+            <h2 id="multiple-containers">Managing Multiple Containers</h2>
+            
+            <p>Running multiple isolated instances allows you to maintain separate environments for different purposes, such as production and testing.</p>
+            
+            <h3>Running a Second Ollama Instance</h3>
+            <p>To run a second Ollama container alongside an existing one, you need to:</p>
+            <ol>
+                <li>Use a different host port to prevent conflicts</li>
+                <li>Create a separate named volume for model persistence</li>
+            </ol>
+            
+            <pre><code lang="bash"># Start a second Ollama instance (separate port + separate volume)
+docker run -d \
+  --name ollama_phi3 \
+  -p 11500:11434 \
+  -v ollama_phi3:/root/.ollama \
+  ollama:latest</code></pre>
+            
+            <div class="note">
+                <p><strong>Important:</strong> Each container needs a unique host port mapping. If you attempt to reuse the same port, the new container will fail to start.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="docker-compose">
+            <h2 id="docker-compose">Multi-Container Setup with Docker Compose</h2>
+            
+            <p>Docker Compose simplifies managing related containers as a single application, handling networking, startup order, and persistence.</p>
+            
+            <h3>Simple Chat API Example</h3>
+            <p>A basic setup with an Ollama model service and a FastAPI application:</p>
+            
+            <pre><code lang="yaml">version: '3.9'
+services:
+  # Model service
+  ollama:
+    build: .                        # Build from the Dockerfile in root
+    ports:
+      - "11434:11434"               # Expose Ollama API to the host
+    volumes:
+      - ollama_models:/root/.ollama # Persist models across restarts
+
+  # Application service
+  app:
+    build: ./app                    # App lives in ./app
+    depends_on:
+      - ollama                      # Ensure Ollama starts first
+    environment:
+      # Inside Compose, use service names — not localhost
+      OLLAMA_HOST: http://ollama:11434
+
+volumes:
+  ollama_models:</code></pre>
+            
+            <p>Start both services with a single command:</p>
+            <pre><code lang="bash">docker compose up -d</code></pre>
+            
+            <div class="note">
+                <p><strong>Note:</strong> When containers communicate within a Docker Compose network, use the service name (e.g., <code>ollama</code>) instead of <code>localhost</code>, as containers don't share the same localhost.</p>
+            </div>
+            
+            <h3>Batch Inference with Queue Example</h3>
+            <p>A more complex architecture for batch processing jobs:</p>
+            
+            <pre><code lang="yaml">version: '3.9'
+services:
+  # Model service
+  ollama:
+    build: .
+    volumes:
+      - ollama_models:/root/.ollama
+
+  # Worker service that pulls jobs and calls Ollama
+  worker:
+    build: ./worker
+    depends_on:
+      - ollama
+      - redis
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      REDIS_URL: redis://redis:6379
+
+  # Queue service (Redis)
+  redis:
+    image: redis:7
+
+  # Database for results
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: results
+
+volumes:
+  ollama_models:</code></pre>
+            
+            <p>In this pattern:</p>
+            <ol>
+                <li>Jobs are queued in Redis</li>
+                <li>Worker containers pick up jobs and process them with Ollama</li>
+                <li>Results are stored in PostgreSQL</li>
+            </ol>
+            <p>This architecture scales horizontally by adding more worker containers when demand increases.</p>
+        </section>
+
+        <section aria-labelledby="gpu-resources">
+            <h2 id="gpu-resources">GPU Pass-through and Resource Management</h2>
+            
+            <h3>Enabling GPU Access</h3>
+            <p>To allow a container to use GPUs for faster model inference:</p>
+            
+            <pre><code lang="bash"># Give the container access to all GPUs
+docker run --gpus all -d \
+  -p 11434:11434 \
+  -v ollama_models:/root/.ollama \
+  ollama:latest</code></pre>
+            
+            <p>The <code>--gpus all</code> flag exposes all available GPUs to the container.</p>
+            
+            <h3>Setting Resource Limits</h3>
+            <p>Restrict CPU and memory usage to balance resources across services:</p>
+            
+            <pre><code lang="yaml">services:
+  app:
+    deploy:
+      resources:
+        limits:
+          cpus: "2"   # restrict app to 2 CPU cores
+          memory: 2g  # cap memory at 2 GB</code></pre>
+            
+            <p>This prevents the application from competing with Ollama for system resources.</p>
+            
+            <h3>GPU Device Assignment</h3>
+            <p>For multi-GPU systems, assign specific GPUs to different services:</p>
+            
+            <pre><code lang="yaml">services:
+  ollama:
+    build: .
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]   # use GPU 0
+              capabilities: [gpu]
+
+  preprocess:
+    build: ./preprocess
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["1"]   # use GPU 1
+              capabilities: [gpu]</code></pre>
+            
+            <p>This configuration dedicates GPU 0 to Ollama for inference and GPU 1 to the preprocessing service, preventing resource contention.</p>
+        </section>
+
+        <section aria-labelledby="testing">
+            <h2 id="testing">Testing and Persistence Verification</h2>
+            
+            <p>To verify your setup is working correctly:</p>
+            
+            <h3>1. Download a Model</h3>
+            <pre><code lang="bash">curl http://localhost:11434/api/pull \
+  -d '{"name":"llama3.2"}'</code></pre>
+            
+            <h3>2. Test the Model</h3>
+            <pre><code lang="bash">curl http://localhost:11434/api/generate \
+  -d '{"model":"llama3.2","prompt":"Hello"}'</code></pre>
+            
+            <h3>3. Verify Persistence</h3>
+            <ol>
+                <li>Stop and remove the container</li>
+                <li>Start a new container with the same volume mapping</li>
+                <li>Verify the model is still available without re-downloading</li>
+            </ol>
+            <p>If the model is immediately available without downloading, your persistence configuration is working correctly.</p>
+        </section>
+
+
+        
+        <section aria-labelledby="summary">
+            <h2 id="summary">Summary</h2>
+            <p>You've learned how to scale from a single container to a full multi-service AI system:</p>
+            <ul>
+                <li>Run multiple model instances in isolation</li>
+                <li>Organize services with Docker Compose</li>
+                <li>Scale workloads using workers, queues, and databases</li>
+                <li>Control GPU access and manage resources</li>
+                <li>Ensure persistence for model data</li>
+            </ul>
+            <p>These patterns provide a blueprint for building scalable, reproducible AI environments suitable for production use.</p>
+        </section>
+    </main>
+    
+    <footer role="contentinfo">
+        <p>This guide helps you understand how to scale and manage containerized AI systems efficiently.</p>
+    </footer>
+</body>
+</html>

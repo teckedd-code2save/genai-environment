@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimizing Performance & REST API Basics with Ollama</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .correct-answer {
+            font-weight: bold;
+            color: #006600;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <header role="banner">
+        <h1>Optimizing Performance & REST API Basics with Ollama</h1>
+    </header>
+    
+    <main id="main-content" role="main">
+        <section aria-labelledby="objectives">
+            <h2 id="objectives">Learning Objectives</h2>
+            <ul>
+                <li>Understand key performance constraints for running large models on consumer hardware</li>
+                <li>Learn to optimize batch size, context length, and precision for stable inference</li>
+                <li>Use quantized models to improve performance on limited hardware</li>
+                <li>Interact with models through Ollama's REST API</li>
+                <li>Implement Python integrations for practical applications</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="performance-factors">
+            <h2 id="performance-factors">Key Performance Factors</h2>
+            
+            <h3>Batch Size</h3>
+            <p>Batch size determines how many pieces of text the model processes simultaneously. Smaller batch sizes use less memory but may reduce throughput.</p>
+            
+            <table aria-label="Batch size recommendations for 8GB GPU">
+                <caption>Batch Size Recommendations for 8GB GPU</caption>
+                <thead>
+                    <tr>
+                        <th>Batch Size</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>16</td>
+                        <td>VRAM Overflow (unstable)</td>
+                    </tr>
+                    <tr>
+                        <td>8</td>
+                        <td>Stable</td>
+                    </tr>
+                    <tr>
+                        <td>4</td>
+                        <td>Stable (more conservative)</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <h3>Context Length (num_ctx)</h3>
+            <p>Context length defines how much text the model "remembers" from your input. Shorter context uses less memory and improves throughput for simple tasks.</p>
+            
+            <table aria-label="Context length impact on memory usage">
+                <caption>Context Length Impact on Memory Usage</caption>
+                <thead>
+                    <tr>
+                        <th>Context Length</th>
+                        <th>Memory Usage</th>
+                        <th>Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>4096 tokens</td>
+                        <td>High VRAM use</td>
+                        <td>Long conversations, complex documents</td>
+                    </tr>
+                    <tr>
+                        <td>2048 tokens</td>
+                        <td>Moderate VRAM use</td>
+                        <td>Balanced performance</td>
+                    </tr>
+                    <tr>
+                        <td>1024 tokens</td>
+                        <td>Low VRAM use</td>
+                        <td>Short Q&A, faster and more stable</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <h3>Precision and Quantization</h3>
+            <p>Precision determines the level of detail in the model's internal calculations. Lower precision and quantized models use less memory with minimal impact on quality for most tasks.</p>
+            
+            <table aria-label="Precision levels and their impact">
+                <caption>Precision Levels and Their Impact</caption>
+                <thead>
+                    <tr>
+                        <th>Precision Level</th>
+                        <th>Memory Usage</th>
+                        <th>Quality Impact</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>fp32 (full precision)</td>
+                        <td>Very high</td>
+                        <td>Maximum quality</td>
+                    </tr>
+                    <tr>
+                        <td>fp16 (half precision)</td>
+                        <td>Much lower</td>
+                        <td>Minimal impact</td>
+                    </tr>
+                    <tr>
+                        <td>int8/q8 (quantized)</td>
+                        <td>Low</td>
+                        <td>Very close to original</td>
+                    </tr>
+                    <tr>
+                        <td>q4 (quantized)</td>
+                        <td>Very low</td>
+                        <td>Small quality trade-off</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section aria-labelledby="vram-estimation">
+            <h2 id="vram-estimation">Estimating VRAM Needs</h2>
+            <p>Not all systems have the same GPU capabilities. A practical approach is to start with safe defaults and adjust based on performance:</p>
+            <ol>
+                <li>Use a quantized model (q4 or q5)</li>
+                <li>Begin with num_batch=2 and num_ctx=1024</li>
+                <li>If the model runs smoothly, gradually increase num_batch or num_ctx</li>
+                <li>If you encounter out-of-memory errors or slowdowns, reduce these values</li>
+            </ol>
+            <p>This trial-and-error method works across Mac, Windows, and Linux without requiring specialized monitoring tools.</p>
+        </section>
+
+        <section aria-labelledby="quantized-model">
+            <h2 id="quantized-model">Pulling a Quantized Model</h2>
+            <p>Quantized models are optimized to run efficiently on consumer hardware while maintaining good output quality. Here's how to download a q4 variant of Llama 3:</p>
+            
+            <pre><code lang="bash">ollama pull llama3.1:8b-instruct-q4_K_M</code></pre>
+            
+            <p>This command downloads a version of Llama 3 that:</p>
+            <ul>
+                <li>Runs comfortably on 8GB GPUs</li>
+                <li>Loads faster than full-precision models</li>
+                <li>Leaves sufficient VRAM for other processes and longer prompts</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="rest-api">
+            <h2 id="rest-api">Testing with the REST API</h2>
+            <p>Ollama includes a built-in REST API that runs locally on your machine. You can test it using curl:</p>
+            
+            <pre><code lang="bash">curl http://localhost:11434/api/generate \
+  -d '{"model":"llama3.1:8b-instruct-q4_K_M","prompt":"Summarize: The system processed 1200 invoices successfully."}'</code></pre>
+            
+            <p>Important points about Ollama's REST API:</p>
+            <ul>
+                <li>It runs locally on port 11434</li>
+                <li>Your data stays on your machine (not sent to the cloud)</li>
+                <li>Requests are sent as JSON payloads</li>
+                <li>Responses are also returned in JSON format</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="python-integration">
+            <h2 id="python-integration">Python Integration Example</h2>
+            <p>This example shows how to use Python to summarize an error log file using Ollama's API.</p>
+            
+            <h3>Sample Error Log Content</h3>
+            <pre><code lang="text">2024-09-17 14:23:05 ERROR: Connection timeout while reaching database server db-12
+2024-09-17 14:23:07 WARNING: Retrying connection (attempt 2 of 5)
+2024-09-17 14:23:12 ERROR: Query execution failed - invalid syntax near "GROUP"
+2024-09-17 14:23:20 ERROR: Payment service API returned 500 Internal Server Error
+2024-09-17 14:23:25 INFO: Background job restarted successfully</code></pre>
+            
+            <h3>Python Script for Log Summarization</h3>
+            <pre><code lang="python">import requests, pathlib
+
+log = pathlib.Path("error_log.txt").read_text()
+
+prompt = f"Summarize this error log in plain English:\n\n{log}"
+
+resp = requests.post(
+    "http://localhost:11434/api/generate",
+    json={"model":"llama3.1:8b-instruct-q4_K_M","prompt":prompt}
+)
+
+print(resp.json()["response"])</code></pre>
+            
+            <p>To use this script:</p>
+            <ol>
+                <li>Save the code as <code>summarize_error.py</code></li>
+                <li>Create <code>error_log.txt</code> with your log content</li>
+                <li>Run the script with <code>python summarize_error.py</code></li>
+            </ol>
+            <p>The script will extract the model's summary from the JSON response and print it to the console.</p>
+        </section>
+
+        <section aria-labelledby="performance-tuning">
+            <h2 id="performance-tuning">Adjusting API Parameters for Performance</h2>
+            <p>You can include performance options directly in your API requests:</p>
+            
+            <pre><code lang="bash">curl http://localhost:11434/api/generate \
+  -d '{"model":"llama3.1:8b-instruct-q4_K_M","prompt":"Test run","options":{"num_ctx":1024,"num_batch":2}}'</code></pre>
+            
+            <p>Performance tuning guidelines:</p>
+            <ul>
+                <li>If inference feels slow, gradually increase <code>num_batch</code></li>
+                <li>If you encounter out-of-memory errors, reduce <code>num_ctx</code> or switch to a more heavily quantized model</li>
+                <li>For complex tasks requiring high accuracy, consider using less quantized models if your hardware supports it</li>
+            </ul>
+        </section>
+        
+
+        
+        <section aria-labelledby="summary">
+            <h2 id="summary">Summary</h2>
+            <p>The essential workflow for optimizing Ollama performance and using the REST API:</p>
+            <ol>
+                <li>Choose an appropriately quantized model that fits your hardware constraints</li>
+                <li>Adjust batch size and context length for stability and performance</li>
+                <li>Test the model using curl requests to the REST API</li>
+                <li>Integrate Ollama into applications using the REST API with language-specific libraries</li>
+                <li>Fine-tune parameters as needed based on performance and memory constraints</li>
+            </ol>
+            <p>By understanding these fundamentals, you can run large language models efficiently on consumer hardware and integrate them into your applications.</p>
+        </section>
+    </main>
+    
+    <footer role="contentinfo">
+        <p>This guide helps you optimize performance and use the REST API when working with large language models through Ollama.</p>
+    </footer>
+</body>
+</html>

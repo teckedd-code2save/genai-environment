@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environement
+.env
+venv/
+env/
+ENV/
+
+# OS specific
+.DS_Store
+
+# Docker
+.docker/

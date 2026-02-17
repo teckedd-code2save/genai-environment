@@ -1,0 +1,26 @@
+version: '3.9'
+services:
+  # Model service
+  ollama:
+    container_name: ollama
+    build: . # Build from the Dockerfile in root
+    ports:
+      - "11434:11434" # Expose Ollama API to the host
+    volumes:
+      - ollama_models:/root/.ollama # Persist models across restarts
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+
+  # Application service
+  app:
+    build: ./app # App lives in ./app
+    ports:
+      - "8000:8000" # Expose App UI
+    depends_on:
+      - ollama # Ensure Ollama starts first
+    environment:
+      # Inside Compose, use service names — not localhost
+      OLLAMA_HOST: http://ollama:11434
+
+volumes:
+  ollama_models:
